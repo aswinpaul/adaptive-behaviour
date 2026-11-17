@@ -12,7 +12,8 @@ use:
 
 Panels a-c and k-l share their y-range across the three pages, so the agent families
 can be compared by eye. The same run also draws fig_gen_model.pdf (plots/gen_model.py),
-the generative model every agent shares. Every figure is audited against the
+the generative model every agent shares, and writes each figure again as its own
+upload file, Figure1.pdf to Figure4.pdf, numbered as in the paper. Every figure is audited against the
 journal's figure rules before anything is written (see audit()).
 """
 
@@ -50,14 +51,24 @@ README_DIR = paths.OUTPUTS_README
 class Page:
     name: str
     family: str
+    figure: int  # its number in the paper, for the per-figure upload files
 
 
-#: In fig_panels.pdf order; paper.tex includes them as page=1, 2 and 3.
+#: In fig_panels.pdf order; paper.tex includes them as page=1, 2 and 3. That order is
+#: not the paper's figure order (AIF-1 is Figure 2, DPEFE Figure 3), so the upload
+#: files take their names from `figure`, never from the page position.
 PAGES = (
-    Page("cfl_agents", "cfl"),
-    Page("dpefe_agents", "dpefe"),
-    Page("aif_agent", "si"),
+    Page("cfl_agents", "cfl", 1),
+    Page("dpefe_agents", "dpefe", 3),
+    Page("aif_agent", "si", 2),
 )
+#: The generative model, drawn by plots/gen_model.py.
+GEN_MODEL_FIGURE = 4
+
+
+def figure_file(number: int) -> str:
+    """Name of the upload file for one figure; the journal asks for one file per figure."""
+    return f"Figure{number}.pdf"
 
 # --- layout, in millimetres ---------------------------------------------------------
 
@@ -74,6 +85,8 @@ LETTER_RISE_MM = 1.8     # panel letter baseline above the axes top
 LEGEND_STRIP_MM = 5.0    # series legend between rows 2 and 3
 
 L = style.LABELS
+#: Relative improvement axis (k, l), shared by all three pages. -100% is its floor.
+RI_YLIM = (-100, 600)
 
 
 def panel_options(family: str, letter: str, shared: dict) -> dict:
@@ -85,8 +98,10 @@ def panel_options(family: str, letter: str, shared: dict) -> dict:
         "d": {"ylabel": L["long_rally"]},
         "e": {"ylabel": L["ace"]},
         "f": {"ylabel": L["rally_length"]},
-        "k": {"ylabel": L["relative_improvement_2l"], "ylim": (0, 180)},
-        "l": {"ylabel": L["relative_improvement_2l"], "ylim": (0, None)},
+        # Per-session points run from about -90% to over 1000%; above 600% they are
+        # counted at the top edge (panels.draw_bars), so the bars stay readable.
+        "k": {"ylabel": L["relative_improvement_2l"], "ylim": RI_YLIM},
+        "l": {"ylabel": L["relative_improvement_2l"], "ylim": RI_YLIM},
     }
     if family == "cfl":
         # The CL mapping stays close to uniform, so zoom to where it moves; the uniform
@@ -297,18 +312,22 @@ def build(paper_dir: Path = PAPER_DIR, readme_dir: Path = README_DIR) -> None:
     pdf_path = paper_dir / "fig_panels.pdf"
     # Omitting CreationDate makes the PDF byte-reproducible, so sync_paper.py --check
     # only reports a difference when a panel actually changed.
-    with style.context(), PdfPages(pdf_path, metadata={"CreationDate": None}) as pdf:
+    no_date = {"CreationDate": None}
+    with style.context(), PdfPages(pdf_path, metadata=no_date) as pdf:
         for page, fig in figures:
             pdf.savefig(fig)
+            fig.savefig(paper_dir / figure_file(page.figure), metadata=no_date)
             fig.savefig(readme_dir / f"{page.name}.png", dpi=300)
             plt.close(fig)
 
     model_path = paper_dir / "fig_gen_model.pdf"
     with style.context():
-        model_fig.savefig(model_path, metadata={"CreationDate": None})
+        model_fig.savefig(model_path, metadata=no_date)
+        model_fig.savefig(paper_dir / figure_file(GEN_MODEL_FIGURE), metadata=no_date)
         plt.close(model_fig)
 
-    for path in (pdf_path, model_path, *(readme_dir / f"{p.name}.png" for p in PAGES)):
+    uploads = [paper_dir / figure_file(n) for n in sorted([p.figure for p in PAGES] + [GEN_MODEL_FIGURE])]
+    for path in (pdf_path, model_path, *uploads, *(readme_dir / f"{p.name}.png" for p in PAGES)):
         shown = path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
         print(f"Wrote {shown}")
 

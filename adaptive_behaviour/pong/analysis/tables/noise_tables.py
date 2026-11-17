@@ -9,6 +9,7 @@ import pandas as pd
 from scipy import stats
 
 from adaptive_behaviour import paths
+from adaptive_behaviour.pong.analysis.tables.fmt import fmt_p
 
 CONDITIONS = [(0.00, 0.00, "control"), (0.05, 0.00, "obs. $\\varepsilon = 0.05$"),
               (0.15, 0.00, "obs. $\\varepsilon = 0.15$"), (0.00, 0.10, "act. $\\eta = 0.10$")]
@@ -77,9 +78,6 @@ def controls(root: str | Path = paths.RESULTS) -> dict:
     return out
 
 
-def fmt_p(p):
-    return "$<$0.001" if p < 0.001 else f"{p:.3f}"
-
 
 def write_table(root: str | Path = paths.RESULTS,
                 tab_dir: str | Path = paths.OUTPUTS_TABLES) -> pd.DataFrame:
@@ -99,7 +97,12 @@ def write_table(root: str | Path = paths.RESULTS,
              "\\\\[4pt]\\footnotesize{The median is given because the distribution of rally "
              "length over seeds is heavy tailed for CFL-4, so the mean alone would overstate the "
              "typical run. The DP-5 rows rest on six seeds and are indicative only; no difference "
-             "between its observation-noise conditions is distinguishable from zero.}",
+             "between its observation-noise conditions is distinguishable from zero. "
+             "Window columns are means over seeds of each seed's mean rally length; Median is the "
+             "median over seeds of the 6--20 min value; $\\Delta$ is the mean over seeds of the "
+             "within-seed change, and $n$ is the number of seeds in the Seeds column. $p$ is from "
+             "a two-sided one-sample $t$-test of the within-seed changes against zero, and is not "
+             "corrected for multiple comparisons.}",
              "\\end{table}"]
     tab_dir = Path(tab_dir)
     tab_dir.mkdir(parents=True, exist_ok=True)

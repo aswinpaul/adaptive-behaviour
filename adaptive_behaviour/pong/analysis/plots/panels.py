@@ -18,7 +18,7 @@ import re
 
 import numpy as np
 import seaborn as sns
-from matplotlib import cbook
+from matplotlib import cbook, patheffects
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
@@ -40,6 +40,14 @@ POINT_EDGE = "#404040"
 POINT_JITTER = 0.12     # half-width of the sideways jitter, in category units
 Z_BOX, Z_POINTS, Z_SUMMARY = 1.0, 1.5, 2.0
 UNIFORM_COLOR = "#404040"
+BAR_POINT_JITTER = 0.22   # half-width of the jitter on bars, in category units
+OVERFLOW_MARKER_PT = 3.0  # triangle marking sessions above the axis
+OVERFLOW_RISE_PT = 4.0    # its position above the axis top, in points
+BAR_CI_PT = 1.0           # CI bars on the bars, with a white halo so they read on dark
+BAR_CI_HALO_PT = 2.2      # fills and among the points
+BAR_CI_CAP = 0.18         # cap width, in category units
+OVERFLOW_TEXT_DX = 0.12   # its count, to the right of it, in category units
+AXIS_ZERO_PT = 0.5
 #: Space above the uniform line for its label, as a fraction of the axis range.
 UNIFORM_HEADROOM = 0.14
 
@@ -188,8 +196,36 @@ def draw_trends(ax, spec: figdata.Trends, *, ylabel: str, ylim=None, uniform=Fal
         _uniform_line(ax)
 
 
+def _column(frame, name) -> np.ndarray:
+    """One column as a flat array; the improvement frames carry two-level column names."""
+    values = frame[name]
+    if values.ndim == 2:
+        values = values.iloc[:, 0]
+    return values.to_numpy()
+
+
+def _bar_points(ax, values: np.ndarray, x: float, cap: float, rng: np.random.Generator) -> None:
+    """One point per session on a bar; values above the axis are counted at its top edge."""
+    over = values > cap
+    jitter = rng.uniform(-BAR_POINT_JITTER, BAR_POINT_JITTER, size=values.size)
+    ax.plot(x + jitter[~over], values[~over], linestyle="none", marker="o", ms=POINT_SIZE_PT,
+            mfc="white", mec=POINT_EDGE, mew=POINT_EDGE_PT, zorder=Z_POINTS)
+    if over.any():
+        # Just above the axis top, clear of the points below it.
+        above = offset_copy(ax.transData, fig=ax.figure, y=OVERFLOW_RISE_PT, units="points")
+        top = ax.get_ylim()[1]
+        ax.plot([x], [top], linestyle="none", marker="^", ms=OVERFLOW_MARKER_PT, mfc=POINT_EDGE,
+                mec=POINT_EDGE, mew=POINT_EDGE_PT, transform=above, clip_on=False, zorder=Z_POINTS)
+        ax.text(x + OVERFLOW_TEXT_DX, top, f"+{int(over.sum())}", transform=above,
+                ha="left", va="center", clip_on=False)
+
+
 def draw_bars(ax, spec: figdata.Bars, *, ylabel: str, ylim=None) -> None:
-    """Mean per group with a bootstrapped 95% CI."""
+    """Mean per group with a bootstrapped 95% CI, and one point per session.
+
+    With ylim given, sessions above its top are not drawn as points but counted beside a
+    triangle at the top edge, so a few extreme sessions do not flatten the bars.
+    """
     frame = spec.frame
     order = list(frame[spec.category].unique())
     sns.barplot(
@@ -197,11 +233,23 @@ def draw_bars(ax, spec: figdata.Bars, *, ylabel: str, ylim=None) -> None:
         order=order, hue_order=order, palette={g: style.color_for(g) for g in order},
         errorbar=("ci", 95), seed=0, legend=False, width=0.7, saturation=1,
         edgecolor="black", linewidth=0.5,
-        err_kws={"color": "black", "linewidth": BOX_LINE_PT}, ax=ax,
+        err_kws={"color": "black", "linewidth": BAR_CI_PT, "zorder": Z_SUMMARY},
+        capsize=BAR_CI_CAP, ax=ax,
     )
+    # Every line so far is a CI bar or cap; give them a halo before anything else is drawn.
+    halo = [patheffects.Stroke(linewidth=BAR_CI_HALO_PT, foreground="white"), patheffects.Normal()]
+    for line in ax.lines:
+        line.set_path_effects(halo)
     ax.set_xlabel("")
     ax.tick_params(axis="x", length=0)
     _finish_y(ax, ylabel, ylim)
+    ax.axhline(0.0, color=UNIFORM_COLOR, lw=AXIS_ZERO_PT, zorder=0)
+    cap = ax.get_ylim()[1]
+    categories = _column(frame, spec.category)
+    values = _column(frame, spec.value)
+    rng = np.random.default_rng(0)  # fixed jitter, so builds stay byte-identical
+    for i, category in enumerate(order):
+        _bar_points(ax, values[categories == category], i, cap, rng)
 
 
 # --- legend handles for the shared, page-level legends --------------------------------

@@ -12,6 +12,7 @@ from scipy import stats
 from statsmodels.stats.multitest import multipletests
 
 from adaptive_behaviour import paths
+from adaptive_behaviour.pong.analysis.tables.fmt import at_floor, floor_note, fmt_p
 
 # Shared with 01_statistics.ipynb so that every table in the paper is drawn from one convention.
 BASE_SEED = 20260817
@@ -186,9 +187,6 @@ CONTRAST_PAIRS = [
 
 # --------------------------------------------------------------------------- LaTeX
 
-def fmt_p(p):
-    return "$<$0.001" if p < 0.001 else f"{p:.3f}"
-
 
 def ci(lo, hi, d=2):
     return f"[{lo:.{d}f}, {hi:.{d}f}]"
@@ -206,6 +204,19 @@ def booktabs(colspec, header, rows, caption, label, note=None, small=False):
         out.append(f"\\\\[4pt]\\footnotesize{{{note}}}")
     out.append("\\end{table}")
     return "\n".join(out) + "\n"
+
+
+def n_phrase(within: pd.DataFrame) -> str:
+    """Sample sizes for a table note, read from the frame the tests ran on."""
+    vitro = ", ".join(f"{r.group} {int(r.n)}" for r in within.itertuples() if r.source == "in-vitro")
+    silico = within[within.source != "in-vitro"]
+    by_n = silico.groupby("n").group.apply(list)
+    common = int(silico.n.mode().iloc[0])
+    parts = [f"{', '.join(groups)} {int(n)} each" for n, groups in by_n.items() if n != common]
+    rest = "every other agent and baseline" if parts else "every agent and baseline"
+    parts.append(f"{rest} {common}")
+    return (f"$n$ per group is the number of sessions (in vitro) or seeds (in silico): {vitro}; "
+            f"{'; '.join(parts)}.")
 
 
 def write_tables(sess: pd.DataFrame, tab_dir: str | Path = paths.OUTPUTS_TABLES) -> dict:
@@ -237,11 +248,32 @@ def write_tables(sess: pd.DataFrame, tab_dir: str | Path = paths.OUTPUTS_TABLES)
         "tab:baselines",
         "The random controller cannot learn, and its change across the trial is accordingly "
         "indistinguishable from zero, which calibrates the improvement metric. The reactive "
-        "heuristic does not learn either, but is well matched to the task.",
+        "heuristic does not learn either, but is well matched to the task. "
+        f"Intervals are percentile intervals from $10^{{{round(np.log10(N_BOOT))}}}$ bootstrap "
+        "resamples of whole replicates (cultures in vitro, seeds in silico). $p$-values are from "
+        "a two-sided one-sample $t$-test of the within-session change against zero, with the "
+        "session as the unit of analysis, and are Benjamini-Hochberg corrected across the "
+        f"{len(within)} groups. Unlike the mixed-effects model of Supplementary Table "
+        "\\mbox{\\ref{tab:within}}, this test does not account for sessions recorded from the "
+        "same culture, so the two $p$-values for a culture group can differ. "
+        + n_phrase(within),
         small=True))
 
+    floored = at_floor(contr.p, N_BOOT)
     rows_c = [f"{r.A} & {r.B} & {r['diff']:+.2f} & {ci(r.lo, r.hi)} & {r.g:+.2f} & "
-              f"{fmt_p(r.p_adj)} & {r.outcome}" for _, r in contr.iterrows()]
+              f"{fmt_p(r.p_adj, bound=f)} & {r.outcome}"
+              for (_, r), f in zip(contr.iterrows(), floored)]
+    contrast_note = (
+        "``Comparable'' denotes an absence of a detectable difference, not evidence of "
+        "equivalence. $\\Delta$ is the difference in mean second-window rally length (A $-$ B). "
+        f"Each group is resampled $10^{{{round(np.log10(N_BOOT))}}}$ times by whole replicates "
+        "(cultures in vitro, seeds in silico); the interval is the percentile interval of the "
+        "difference, and $p$ is the two-sided bootstrap $p$-value, $2\\min\\{P(\\Delta^{*} \\leq 0), "
+        "P(\\Delta^{*} \\geq 0)\\}$, Benjamini-Hochberg corrected across the "
+        f"{len(contr)} comparisons. Hedges' $g$ is computed on session (in vitro) or seed (in "
+        "silico) means. Sample sizes are as in Supplementary Table \\mbox{\\ref{tab:baselines}}.")
+    if floored.any():
+        contrast_note += " " + floor_note(N_BOOT)
     (tab_dir / "tab_baseline_contrasts.tex").write_text(booktabs(
         "llrrrrl",
         "A & B & $\\Delta$ rally & 95\\% CI & Hedges' $g$ & $p_{\\mathrm{adj}}$ & Outcome",
@@ -250,8 +282,7 @@ def write_tables(sess: pd.DataFrame, tab_dir: str | Path = paths.OUTPUTS_TABLES)
         "applied within this family of twelve comparisons, which is separate from the "
         "agent-versus-culture family of the main analysis.",
         "tab:baseline-contrasts",
-        "``Comparable'' denotes an absence of a detectable difference, not evidence of "
-        "equivalence.",
+        contrast_note,
         small=True))
 
     return {"absolute": absol, "within": within, "contrasts": contr}

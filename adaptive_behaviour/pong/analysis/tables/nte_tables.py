@@ -8,6 +8,7 @@ from scipy import stats
 from statsmodels.stats.multitest import multipletests
 
 from adaptive_behaviour import paths
+from adaptive_behaviour.pong.analysis.tables.fmt import fmt_p
 
 N_BALL_X, N_BALL_Y, N_PADDLE, N_ACTIONS = 38, 8, 8, 3
 N_STATES = N_BALL_X * N_BALL_Y * N_PADDLE
@@ -83,9 +84,6 @@ def prediction_table() -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- LaTeX
 
-def fmt_p(p):
-    return "$<$0.001" if p < 0.001 else f"{p:.3f}"
-
 
 def booktabs(colspec, header, rows, caption, label, note=None, small=False):
     out = ["\\begin{table}[ht]", "\\centering"]
@@ -135,7 +133,13 @@ def write_tables(tab_dir: str | Path = paths.OUTPUTS_TABLES) -> dict:
         "parameters became more informed improved more.",
         "tab:ntepredict",
         "No association survives correction for either coefficient. Parameter entropy change "
-        "therefore does not predict behavioural improvement within any agent.",
+        "therefore does not predict behavioural improvement within any agent. For each seed, "
+        "the change in entropy is the mean total entropy of the parameter ($\\mathbb{CL}$ for "
+        "CFL-$T$, the ball-x factor of $\\mathbb{B}$ for the planning agents) in the second "
+        "window minus that in the first, and the change in behaviour is the corresponding "
+        "difference in mean rally length; $n$ is the number of seeds in the Seeds column. "
+        "$p$-values are two-sided tests of zero correlation, Benjamini-Hochberg corrected across "
+        f"the {len(pred)} agents separately for each coefficient.",
         small=True))
 
     return {"entropy": ent, "prediction": pred}
