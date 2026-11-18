@@ -11,8 +11,10 @@ from scipy import stats
 from adaptive_behaviour import paths
 from adaptive_behaviour.pong.analysis.tables.fmt import fmt_p
 
-CONDITIONS = [(0.00, 0.00, "control"), (0.05, 0.00, "obs. $\\varepsilon = 0.05$"),
-              (0.15, 0.00, "obs. $\\varepsilon = 0.15$"), (0.00, 0.10, "act. $\\eta = 0.10$")]
+# epsilon softens the agent's likelihood (the observations themselves are not corrupted);
+# eta resamples the executed action.
+CONDITIONS = [(0.00, 0.00, "control"), (0.05, 0.00, "lik. $\\varepsilon = 0.05$"),
+              (0.15, 0.00, "lik. $\\varepsilon = 0.15$"), (0.00, 0.10, "act. $\\eta = 0.10$")]
 AGENTS = ["CFL-4", "DP-5"]
 
 
@@ -84,10 +86,18 @@ def write_table(root: str | Path = paths.RESULTS,
     s = sweep(root)
     rows = [f"{r.agent} & {r.condition} & {int(r.n)} & {r.w1:.2f} & {r.w2:.2f} & "
             f"{r.median_w2:.2f} & {r.gain:+.2f} & {fmt_p(r.p)}" for _, r in s.iterrows()]
+    c = controls(root)
+    dp, cfl = c["DP-5"], c["CFL-4"]
+    dp_text = ("the control reproduces the published runs exactly" if dp["identical"]
+               else "the control does not reproduce the published runs exactly")
+    control_note = (
+        f"For DP-5 {dp_text}; for CFL-4 it does not differ from them (second-window rally length "
+        f"{cfl['control']:.2f} against {cfl['published']:.2f}; two-sided Mann-Whitney $U$ test, "
+        f"$p = {cfl['p']:.3f}$).")
     body = ["\\begin{table}[ht]", "\\centering", "\\small",
-            "\\caption{Performance under observation noise and unreliable action execution. "
-            "The first row of each block is the control condition, in which both manipulations "
-            "are switched off and the published run is recovered.}",
+            "\\caption{Performance under a softened likelihood ($\\varepsilon$) and unreliable "
+            "action execution ($\\eta$). The first row of each block is the control condition, "
+            "in which both manipulations are switched off.}",
             "\\label{tab:noise}",
             "\\begin{tabular}{llrrrrrr}", "\\toprule",
             "Agent & Condition & Seeds & 0--5 min & 6--20 min & Median & $\\Delta$ & $p$ \\\\",
@@ -97,7 +107,7 @@ def write_table(root: str | Path = paths.RESULTS,
              "\\\\[4pt]\\footnotesize{The median is given because the distribution of rally "
              "length over seeds is heavy tailed for CFL-4, so the mean alone would overstate the "
              "typical run. The DP-5 rows rest on six seeds and are indicative only; no difference "
-             "between its observation-noise conditions is distinguishable from zero. "
+             "between its likelihood conditions is distinguishable from zero. " + control_note + " "
              "Window columns are means over seeds of each seed's mean rally length; Median is the "
              "median over seeds of the 6--20 min value; $\\Delta$ is the mean over seeds of the "
              "within-seed change, and $n$ is the number of seeds in the Seeds column. $p$ is from "

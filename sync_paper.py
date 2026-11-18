@@ -28,8 +28,10 @@ def _pairs() -> list[tuple]:
     """(source, destination, is_text) for everything this repository generates."""
     items = [(t, paths.PAPER_TABLES / t.name, True)
              for t in sorted(paths.OUTPUTS_TABLES.glob("*.tex"))]
-    # The combined files the manuscript includes, and the one-file-per-figure uploads.
-    figures = ["fig_panels.pdf", "fig_gen_model.pdf"] + [f"Figure{n}.pdf" for n in range(1, 5)]
+    # One file per figure, as the journal asks. The manuscript itself no longer includes the
+    # images (its legends are grouped at the end), so fig_panels.pdf and fig_gen_model.pdf,
+    # which build_figures.py still writes for the README, are not delivered.
+    figures = [f"Figure{n}.pdf" for n in range(1, 5)]
     for name in figures:
         figure = paths.OUTPUTS_FIGURES / name
         if figure.exists():
