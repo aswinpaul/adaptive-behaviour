@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below."
+type: software
+title: 'adaptive-behaviour: code and data for "A memory-based active inference model of DishBrain-like adaptive behaviour"'
+version: 1.0.0
+authors:
+  - family-names: Paul
+    given-names: Aswin
+    affiliation: "Turner Institute for Brain and Mental Health, Monash University"
+license: MIT
+repository-code: "https://github.com/aswinpaul/adaptive-behaviour"
+abstract: >-
+  Simulation and analysis code, simulation outputs and in-vitro recordings behind
+  the paper "A memory-based active inference model of DishBrain-like adaptive
+  behaviour". Counterfactual learning, one-step active inference and dynamic
+  programming in expected free energy are compared within one generative model of
+  the DishBrain Pong protocol, against mouse and human cortical cultures.
+keywords:
+  - active inference
+  - DishBrain
+  - synthetic biological intelligence
+  - counterfactual learning

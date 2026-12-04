@@ -68,8 +68,9 @@ RESULTS_PLANNING_DEPTH = RESULTS_REVISION / "planning_depth"
 RESULTS_LEGACY = RESULTS / "legacy"
 
 # --- generated deliverables --------------------------------------------------
-# Written here by the analysis code, then copied into the paper repository by
-# sync_paper.py. The paper repository is never written to directly.
+# Written here by the analysis code, then delivered into the paper repository by
+# sync_paper.py: figures as files, tables in place in the manuscript sources. The
+# paper repository is never written to directly.
 
 OUTPUTS = REPO_ROOT / "outputs"
 OUTPUTS_FIGURES = OUTPUTS / "figures"
@@ -78,28 +79,28 @@ OUTPUTS_README = OUTPUTS / "github-readme"
 
 PAPER_REPO = REPO_ROOT / "paper-adaptive-behaviour"
 PAPER_FIGURES = PAPER_REPO
-PAPER_TABLES = PAPER_REPO / "tables"
+#: The manuscript sources, which carry the generated tables inline.
+PAPER_SOURCES = (PAPER_REPO / "paper.tex", PAPER_REPO / "supplementary.tex")
 
-# --- private data ------------------------------------------------------------
+# --- in-vitro data ------------------------------------------------------------
 
-#: In-vitro culture recordings. Not redistributable, and excluded from version
-#: control. Code that reads this must fail with a clear message when it is absent.
-PRIVATE_DATA = REPO_ROOT / "data" / "private"
-IN_VITRO_CSV = PRIVATE_DATA / "in_vitro_cells_sentience.csv"
+#: Mouse and human cortical culture recordings from the DishBrain experiments
+#: (Kagan et al. 2022, Neuron), distributed with this repository.
+IN_VITRO_DATA = REPO_ROOT / "data" / "in_vitro"
+IN_VITRO_CSV = IN_VITRO_DATA / "in_vitro_cells_sentience.csv"
 
 
 def require_in_vitro() -> Path:
     """Return the in-vitro CSV path, or explain why it is missing.
 
-    The recordings are not public, so a clone of this repository cannot reproduce
-    the analyses that depend on them. Failing here with an explanation beats a bare
-    FileNotFoundError three frames deep in pandas.
+    The recordings ship with the repository, so this fails only in an incomplete
+    checkout. Failing here with an explanation beats a bare FileNotFoundError three
+    frames deep in pandas.
     """
     if not IN_VITRO_CSV.exists():
         raise FileNotFoundError(
             f"{IN_VITRO_CSV} not found.\n"
-            "The in-vitro culture recordings are not distributed with this repository. "
-            "Analyses that compare against the biological data cannot be run without them; "
-            "see REPRODUCE.md for which results this affects."
+            "The in-vitro culture recordings are part of this repository; restore "
+            "data/in_vitro/ from a complete clone or from the archived release."
         )
     return IN_VITRO_CSV

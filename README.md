@@ -1,7 +1,7 @@
 # adaptive-behaviour
 
-Simulation and analysis code for *A memory-based active inference model of adaptive
-behaviour in DishBrain-like agents*.
+Simulation and analysis code, simulation outputs and in-vitro recordings for *A
+memory-based active inference model of DishBrain-like adaptive behaviour*.
 
 Three decision-making schemes are compared inside one generative model whose dimensions
 match the DishBrain Pong protocol:
@@ -67,7 +67,7 @@ results/
   revision/           baselines, noise sweep, planning depth, prior check
   legacy/             superseded scripts and outputs, kept as a record
 outputs/              generated tables and figures, synced into the paper repo
-data/private/         in-vitro recordings (not distributed)
+data/in_vitro/        in-vitro culture recordings (Kagan et al. 2022)
 paper-adaptive-behaviour/   the manuscript, as a submodule
 ```
 
@@ -95,18 +95,28 @@ PY
 python adaptive_behaviour/pong/analysis/build_figures.py
 ```
 
-Both write into `outputs/`. Nothing writes into the paper repository directly —
-`sync_paper.py` copies `outputs/` across in one direction.
+Both write into `outputs/`. The remaining tables come from `01_statistics.ipynb` and
+`04_baselines.ipynb`, which also write there.
 
-The remaining tables come from `baseline_tables` and `01_statistics.ipynb`, which read
-the in-vitro recordings and so cannot run from a clone. The same holds for
-`build_figures.py`, since most panels compare the agents with the cultures; the paper
-repository carries the built figures.
+Nothing writes into the paper repository directly. `sync_paper.py` delivers `outputs/`
+in one direction: the manuscript carries its tables inline, so each generated table
+replaces the table with the same `\label` in `paper.tex` or `supplementary.tex`, and the
+figures are copied as files. `python sync_paper.py --check` compares without writing.
 
-## Data availability
+## Data
 
-`REPRODUCE.md` lists exactly which results
-this covers, and what can be rebuilt without them.
+`data/in_vitro/in_vitro_cells_sentience.csv` holds the mouse and human cortical culture
+recordings from the DishBrain experiments (Kagan et al., *Neuron* 110, 3952–3969, 2022):
+for each recorded session, the outcome of every Pong episode played by the cultures and
+by the control conditions of the original experiment. `results/` holds every simulation
+output behind the paper, both the raw per-seed CSVs and the aggregates computed from
+them, so every table and figure can be rebuilt from a clone.
+
+## Licence and citation
+
+The code is released under the [MIT licence](LICENSE). If you use the in-vitro
+recordings, please also cite Kagan et al. (2022), where they were collected. Citation
+metadata for this repository is in [CITATION.cff](CITATION.cff).
 
 ## Reproducing
 
